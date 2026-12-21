@@ -1,0 +1,9 @@
+.env
+.env.local
+data/
+*.log
+__pycache__/
+*.py[cod]
+.DS_Store
+*.bak
+*.tmp

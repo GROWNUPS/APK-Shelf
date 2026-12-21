@@ -1,0 +1,16 @@
+{
+  "name": "APK Shelf",
+  "short_name": "APK Shelf",
+  "description": "Private APK Library",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f1218",
+  "theme_color": "#161b24",
+  "icons": [
+    {
+      "src": "/static/logo.png?v=11",
+      "sizes": "256x256",
+      "type": "image/png"
+    }
+  ]
+}

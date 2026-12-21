@@ -1,0 +1,46 @@
+# Optional reference example for serving inbox/ (WebDAV upload) and repo/ (read-only HTTP)
+# using rclone. Put behind your own reverse proxy / TLS / VPN (never expose inbox publicly).
+#
+# Copy the service(s) you want into a compose override file and set WEBDAV_* / REPO_* in .env.
+
+services:
+  webdav-inbox:
+    image: rclone/rclone:latest
+    container_name: apk-shelf-webdav
+    user: "${PUID:-1000}:${PGID:-1000}"
+    command:
+      - serve
+      - webdav
+      - /data/inbox
+      - --addr
+      - :8081
+      - --user
+      - "${WEBDAV_USER:?set WEBDAV_USER}"
+      - --pass
+      - "${WEBDAV_PASS:?set WEBDAV_PASS}"
+    ports:
+      - "${WEBDAV_BIND:-127.0.0.1:8081}:8081"
+    volumes:
+      - "${APK_DATA_DIR:-./data}/inbox:/data/inbox:rw"
+    restart: unless-stopped
+
+  http-repo:
+    image: rclone/rclone:latest
+    container_name: apk-shelf-http
+    user: "${PUID:-1000}:${PGID:-1000}"
+    command:
+      - serve
+      - http
+      - /data/repo
+      - --addr
+      - :8082
+      - --read-only
+      - --user
+      - "${REPO_USER:?set REPO_USER}"
+      - --pass
+      - "${REPO_PASS:?set REPO_PASS}"
+    ports:
+      - "${REPO_BIND:-127.0.0.1:8082}:8082"
+    volumes:
+      - "${APK_DATA_DIR:-./data}/repo:/data/repo:ro"
+    restart: unless-stopped

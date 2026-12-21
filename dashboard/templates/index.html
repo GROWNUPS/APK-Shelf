@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>APK Shelf — Private APK Library</title>
+  <meta name="theme-color" content="#161b24" id="meta-theme-color" />
+  <link rel="manifest" href="/static/manifest.json?v=11" />
+  <link rel="icon" type="image/png" href="/static/logo.png?v=10" />
+  <link rel="icon" href="/favicon.ico?v=10" sizes="any" />
+  <link rel="apple-touch-icon" href="/static/logo.png?v=10" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem("apk-shelf-theme");
+        if (t === "light" || t === "dark") {
+          document.documentElement.setAttribute("data-theme", t);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="/static/style.css?v=12" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="/static/logo.png?v=10" alt="APK Shelf" class="brand-logo" />
+      <div class="brand-text">
+        <div class="brand-title">APK Shelf</div>
+        <div class="brand-sub">Private APK Library</div>
+      </div>
+    </div>
+
+    <div class="status-strip" id="status-strip">
+      <span class="pill" title="Apps in repo"><strong id="stat-apps">–</strong> apps</span>
+      <span class="pill" title="APK files in repo"><strong id="stat-apks">–</strong> apks</span>
+      <span class="pill" title="Total repo size (apparent)"><strong id="stat-repo-size">–</strong></span>
+      <span class="pill" title="Free disk space"><strong id="stat-disk-free">–</strong> free</span>
+      <span class="pill" id="pill-inbox" title="Files waiting in inbox"><strong id="stat-inbox">0</strong> inbox</span>
+      <span class="pill warn hidden" id="pill-quar" title="Files in quarantine"><strong id="stat-quar">0</strong> quarantine</span>
+      <span class="pill muted hidden" id="pill-trash" title="Entries in trash"><strong id="stat-trash">0</strong> trash</span>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn btn-ghost btn-icon" id="btn-theme-toggle" type="button" title="Toggle light / dark mode" aria-label="Toggle light / dark mode">
+        <svg class="icon-sun" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
+      <a class="btn btn-ghost btn-icon" href="https://github.com/GROWNUPS/APK-Shelf" target="_blank" rel="noopener" title="APK Shelf on GitHub" aria-label="APK Shelf on GitHub">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.55 0-.27-.01-1.17-.02-2.12-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.29 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11.02 11.02 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.8 1.19 1.83 1.19 3.09 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.13 0 1.54-.01 2.78-.01 3.16 0 .31.21.67.8.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"></path>
+        </svg>
+      </a>
+      <button class="btn btn-ghost btn-sm" id="btn-refresh" title="Refresh live data">Refresh</button>
+      <button class="btn btn-admin-toggle btn-sm" id="btn-admin-toggle">
+        <span class="dot" id="admin-dot"></span>
+        <span id="admin-label">Admin: OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="admin-banner hidden" id="admin-banner">
+    <span><strong>Admin Mode ON</strong> — deletions move items to <code>trash/</code> (reversible via the Trash tab).</span>
+    <span id="backup-note" class="hidden">Note: <code>backup/</code> hard links still exist, so deleting won't free disk space until <code>backup/</code> is removed.</span>
+  </div>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="repo">Repo</button>
+    <button class="tab" data-tab="favourites">Favourites <span class="badge hidden" id="badge-favs">0</span></button>
+    <button class="tab" data-tab="obtainium">Obtainium</button>
+    <button class="tab" data-tab="quarantine">Quarantine <span class="badge hidden" id="badge-quar">0</span></button>
+    <button class="tab" data-tab="trash">Trash <span class="badge hidden" id="badge-trash">0</span></button>
+    <button class="tab" data-tab="audit">Audit</button>
+  </nav>
+
+  <main class="container">
+    <!-- ==================== REPO TAB ==================== -->
+    <section id="tab-repo" class="tab-panel active">
+      <div class="toolbar">
+        <input type="search" id="search-input" class="input search-input" placeholder="Search app name, folder, package, version, tag..." />
+        <select id="sort-select" class="input">
+          <option value="name_asc">Sort: Name A → Z</option>
+          <option value="name_desc">Sort: Name Z → A</option>
+          <option value="mtime_desc">Sort: Recently updated</option>
+          <option value="size_desc">Sort: Largest size</option>
+          <option value="versions_desc">Sort: Most versions</option>
+        </select>
+        <div class="chip-group">
+          <button class="chip active" data-filter="all">All</button>
+          <button class="chip" data-filter="selected">Selected</button>
+          <button class="chip" data-filter="multi">Multi-ver</button>
+          <button class="chip" data-filter="unmapped">Unmapped</button>
+        </div>
+      </div>
+
+      <div class="selection-bar" id="selection-bar">
+        <label class="checkbox-label">
+          <input type="checkbox" id="select-visible" />
+          <span>Select visible (<span id="visible-count">0</span>)</span>
+        </label>
+        <span class="sel-divider">|</span>
+        <span class="sel-count"><strong id="selected-count">0</strong> selected</span>
+        <div class="sel-actions">
+          <button class="btn btn-secondary btn-sm" id="bar-fav-action" disabled>Add to Favourites</button>
+          <button class="btn btn-primary btn-sm" id="bar-export-combined" disabled>Download obtainium.json</button>
+          <button class="btn btn-secondary btn-sm" id="bar-export-zip" disabled>Download ZIP (1/app)</button>
+          <button class="btn btn-ghost btn-sm" id="bar-clear-sel" disabled>Clear</button>
+        </div>
+      </div>
+
+      <div class="card table-wrap">
+        <table class="table apps-table" id="apps-table">
+          <colgroup>
+            <col class="col-w-check" />
+            <col class="col-w-app" />
+            <col class="col-w-pkg" />
+            <col class="col-w-ver" />
+            <col class="col-w-files" />
+            <col class="col-w-size" />
+            <col class="col-w-date" />
+            <col class="col-w-actions" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="col-check"></th>
+              <th>App</th>
+              <th>Package ID</th>
+              <th>Latest Version</th>
+              <th class="col-num">Files</th>
+              <th class="col-num">Size</th>
+              <th>Updated</th>
+              <th class="col-actions sticky-actions">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="apps-tbody">
+            <tr><td colspan="8" class="empty-cell">Loading repository...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== OBTAINIUM TAB ==================== -->
+    <section id="tab-obtainium" class="tab-panel">
+      <div class="card panel">
+        <h2>Obtainium Generator</h2>
+        <p class="muted-text">
+          Generate a combined <code>obtainium.json</code> or a ZIP containing one <code>.json</code> per app.
+          If no apps are checked on the Repo tab, all apps are exported.
+          Credentials are never stored in <code>repo/</code> or saved in <code>dashboard.json</code>.
+        </p>
+
+        <div class="form-grid">
+          <div class="field field-full">
+            <label for="obt-base-url">HTTP Base URL (your reverse proxy / VPN URL for <code>repo/</code>)</label>
+            <input type="text" id="obt-base-url" class="input mono" placeholder="https://apk.example.com/repo" />
+            <small class="hint">Trailing slash is added automatically to each app folder URL. You do not need to share this URL with anyone; save it in your own browser or <code>.env</code>.</small>
+          </div>
+
+          <div class="field">
+            <label for="obt-auth-user">HTTP Basic Auth User (optional)</label>
+            <input type="text" id="obt-auth-user" class="input mono" autocomplete="off" placeholder="leave blank if none" />
+          </div>
+          <div class="field">
+            <label for="obt-auth-pass">HTTP Basic Auth Password (optional)</label>
+            <input type="password" id="obt-auth-pass" class="input mono" autocomplete="new-password" placeholder="leave blank if none" />
+          </div>
+        </div>
+
+        <label class="checkbox-label mt-sm hidden" id="env-auth-row">
+          <input type="checkbox" id="obt-use-env-auth" />
+          <span>Use server <code>.env</code> Basic Auth (<span id="env-auth-user"></span>) when fields above are blank</span>
+        </label>
+
+        <div class="field mt-md">
+          <div class="field-header">
+            <label for="obt-settings">additionalSettings JSON template</label>
+            <div class="btn-row">
+              <button class="btn btn-ghost btn-xs" id="btn-obt-default">Reset default</button>
+              <button class="btn btn-ghost btn-xs" id="btn-obt-preset">Insert version-regex draft</button>
+            </div>
+          </div>
+          <textarea id="obt-settings" class="input mono textarea" rows="8"></textarea>
+          <small class="hint">
+            Tip: export 1 hand-configured app from Obtainium on your phone, paste its <code>additionalSettings</code> object here, and click <strong>Save defaults</strong> (Admin Mode).
+            The version-regex draft (<code>_v(\d+(?:\.\d+)*)</code>, group <code>$1</code>) should be tested on 1–2 apps before importing everything.
+          </small>
+        </div>
+
+        <div class="obt-footer">
+          <div class="sel-summary">
+            Exporting: <strong id="obt-export-summary">0 apps</strong>
+            <button class="btn btn-ghost btn-xs" id="obt-select-all">Select all</button>
+            <button class="btn btn-ghost btn-xs" id="obt-select-none">Clear selection</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost" id="btn-obt-save">Save defaults</button>
+            <button class="btn btn-secondary" id="btn-obt-zip">Download ZIP (1 JSON/app)</button>
+            <button class="btn btn-primary" id="btn-obt-combined">Download obtainium.json</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== QUARANTINE TAB ==================== -->
+    <section id="tab-quarantine" class="tab-panel">
+      <div class="card panel">
+        <div class="section-head">
+          <h2>Quarantine</h2>
+          <span class="muted-text">APKs the sorter could not parse via <code>aapt</code>.</span>
+        </div>
+        <div class="table-wrap">
+          <table class="table card-table">
+            <thead>
+              <tr>
+                <th>Filename</th>
+                <th>Reason</th>
+                <th class="col-num">Size</th>
+                <th>Quarantined</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="quar-tbody">
+              <tr><td colspan="5" class="empty-cell">No files in quarantine.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRASH TAB ==================== -->
+    <section id="tab-trash" class="tab-panel">
+      <div class="card panel">
+        <div class="section-head">
+          <div>
+            <h2>Trash</h2>
+            <span class="muted-text">Soft-deleted apps, single APKs, and quarantine items. Restore puts files and <code>apps.json</code> mappings back.</span>
+          </div>
+          <button class="btn btn-danger btn-sm hidden" id="btn-empty-trash">Empty Trash</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table card-table">
+            <thead>
+              <tr>
+                <th>Type</th>
+                <th>Item</th>
+                <th>Package(s)</th>
+                <th class="col-num">Size</th>
+                <th>Deleted</th>
+                <th class="col-actions">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="trash-tbody">
+              <tr><td colspan="6" class="empty-cell">Trash is empty.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== AUDIT TAB ==================== -->
+    <section id="tab-audit" class="tab-panel">
+      <div class="card panel">
+        <div class="section-head">
+          <h2>Audit Log</h2>
+          <button class="btn btn-ghost btn-sm" id="btn-refresh-audit">Refresh</button>
+        </div>
+        <div class="table-wrap">
+          <table class="table card-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Action</th>
+                <th>Target</th>
+                <th>Detail</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody">
+              <tr><td colspan="4" class="empty-cell">No audit entries yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODALS ==================== -->
+  <div class="modal-backdrop hidden" id="modal-obt">
+    <div class="modal modal-lg">
+      <div class="modal-head">
+        <h3 id="modal-obt-title">Obtainium Config</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="modal-obt">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="obt-modal-grid">
+          <div class="obt-qr-wrap">
+            <button type="button" class="btn btn-ghost btn-sm mobile-qr-toggle" id="btn-toggle-qr">Show QR code</button>
+            <div class="obt-qr-box" id="modal-obt-qr"></div>
+          </div>
+          <div class="obt-json-box">
+            <div class="field-header">
+              <label>Single-app JSON</label>
+              <div class="btn-row">
+                <button class="btn btn-secondary btn-xs" id="btn-copy-obt-json">Copy</button>
+                <button class="btn btn-ghost btn-xs" id="btn-copy-obt-link">Copy link</button>
+                <button class="btn btn-ghost btn-xs" id="btn-dl-obt-json">Download .json</button>
+              </div>
+            </div>
+            <pre class="code-box mono" id="modal-obt-json"></pre>
+            <div class="obt-modal-actions">
+              <a class="btn btn-primary btn-sm" id="btn-add-to-obtainium" href="#">Add to Obtainium</a>
+              <small class="hint" id="modal-obt-link-info" style="margin:0;"></small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-delete">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Delete App from Repo</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="modal-delete">Cancel</button>
+      </div>
+      <div class="modal-body">
+        <p>Move <strong id="del-app-folder" class="mono"></strong> (and its <span id="del-app-count">0</span> APK(s)) to <code>trash/</code>?</p>
+        <p class="muted-text" id="del-backup-warn"></p>
+        <div class="field mt-sm">
+          <label for="del-confirm-input">Type <code id="del-confirm-expected"></code> to confirm:</label>
+          <input type="text" id="del-confirm-input" class="input mono" autocomplete="off" />
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost modal-close" data-close="modal-delete">Cancel</button>
+          <button class="btn btn-danger" id="btn-confirm-delete" disabled>Move to Trash</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modal-password">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h3>Unlock Admin Mode</h3>
+        <button class="btn btn-ghost btn-sm modal-close" data-close="modal-password">Cancel</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="admin-password-input">Dashboard password</label>
+          <input type="password" id="admin-password-input" class="input" autocomplete="current-password" />
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-ghost modal-close" data-close="modal-password">Cancel</button>
+          <button class="btn btn-primary" id="btn-submit-password">Unlock</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toasts"></div>
+
+  <script src="/static/app.js?v=12"></script>
+</body>
+</html>
