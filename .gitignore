@@ -1,5 +1,6 @@
 .env
 .env.local
+AGENTS.local.md
 data/
 *.log
 __pycache__/
