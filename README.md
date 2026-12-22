@@ -44,8 +44,8 @@
   - Supports graceful `SIGTERM`/`SIGINT` shutdown and `fcntl.flock` synchronization with the dashboard.
 - **Web dashboard (`dashboard`):**
   - Clean, zero-CDN FastAPI + vanilla JS UI with **Dark / Light mode** and **mobile card layout** (plus PWA manifest for *Add to Home Screen*).
-  - **Repo & Favourites tabs:** live search across APK label, folder name, package ID, version, and tags; sorting & filter chips; expandable rows with direct download links, SDK/ABI chips, and full metadata.
-  - **Obtainium integration:** per-app popup with inline SVG QR code, copyable JSON & deep link (`obtainium://app/...`), one-tap **Add to Obtainium** button, bulk combined `obtainium.json` export, and in-memory `.zip` export (one `.json` per app).
+  - **Repo & Favourites tabs:** live search across APK label, folder name, package ID, version, and tags; sorting & filter chips; one-click star toggle to mark/unmark Favourites (also supports bulk actions); expandable rows with direct download links, SDK/ABI chips, and full metadata.
+  - **Obtainium integration:** per-app popup with inline SVG QR code, copyable JSON & deep link (`obtainium://app/...`), one-tap **Add to Obtainium** button, bulk combined `obtainium.json` export, in-memory `.zip` export (one `.json` per app), and an Admin-locked **Advanced: Global Export Settings** key/value editor (`string`/`boolean`/`number`/`json` rows, **Load regex preset**, and two-way synced Raw JSON).
   - **Admin Mode + reversible Trash:** deletes move apps/APKs/quarantine files to `trash/` with one-click **Restore** (files and `apps.json` mappings) and permanent purge (cleans stale `metadata.json` keys). All mutations append to `state/audit.log`.
   - **Quarantine tab:** shows *why* each file failed with **Retry → inbox** and **Trash** actions.
 
@@ -112,8 +112,8 @@ APK Shelf intentionally handles **sorting** and **management** while letting you
 1. **Upload side (phone → `inbox/`):** point FolderSync (or any WebDAV client) at your WebDAV endpoint for `inbox/`. Since the sorter drains `inbox/`, use a one-way upload mode that removes/moves local copies after upload (or ignore deletions).
 2. **Download side (`repo/` → Obtainium):** serve `repo/` **read-only** over HTTP behind your reverse proxy/VPN (recommended: enable Basic Auth). Never expose `inbox/` writes to the HTTP serve.
 3. **Obtainium:**
-   - Open the **Obtainium** tab, enter your HTTP base URL, and save defaults (Admin Mode).
-   - Export one hand-configured app from Obtainium on your phone if you want to paste its exact `additionalSettings` JSON template (e.g. version regex `_v(\d+(?:\.\d+)*)` with match group `$1`).
+   - Open the **Obtainium** tab, enter your HTTP base URL, and (in **Admin Mode**) expand **Advanced: Global Export Settings (`additionalSettings`)** to configure global keys that apply to all exports, QR codes, and deep links.
+   - Add any Obtainium `additionalSettings` keys with **+ Add field** (`string`, `boolean`, `number`, or `json`), click **Load regex preset** to insert the starter APK Shelf version regex (`_v(\d+(?:\.\d+)*)`, group `$1`, `versionStringSource: "default"`, `versionDetection: "auto"`, `treatNewAssetSameVersionAsUpdate: "on"`), or paste a template exported from Obtainium via **Raw `additionalSettings` JSON** — then click **Save global defaults**.
    - Use **Add to Obtainium** on any app popup, scan the QR code, or export a combined `obtainium.json` / `.zip` of individual JSONs.
 
 ## Security Notes

@@ -308,13 +308,20 @@
         : `<span class="muted-text">none</span>`;
       const dp = fmtDateParts(a.latest_mtime_iso);
 
+    const isFav = state.favourites.has(a.folder);
+    const favLabel = isFav ? "Remove from Favourites" : "Add to Favourites";
+    const starSvg = `<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l2.92 5.91 6.53.95-4.72 4.6 1.11 6.5L12 17.39 6.16 20.46l1.11-6.5-4.72-4.6 6.53-.95L12 2.5z"></path></svg>`;
+
       rows.push(`
         <tr data-folder="${esc(a.folder)}">
           <td class="col-check cell-check">
             <input type="checkbox" class="row-check" data-folder="${esc(a.folder)}" ${checked} />
           </td>
           <td class="cell-app">
-            <div class="app-name toggle-expand" data-folder="${esc(a.folder)}" title="${esc(a.name)} (${esc(a.folder)})">${esc(a.name)} ${unmappedTag}</div>
+            <div class="app-cell-wrap">
+              <button type="button" class="btn-star${isFav ? " active" : ""}" data-folder="${esc(a.folder)}" title="${favLabel}" aria-label="${favLabel}" aria-pressed="${isFav ? "true" : "false"}">${starSvg}</button>
+              <div class="app-name toggle-expand" data-folder="${esc(a.folder)}" title="${esc(a.name)} (${esc(a.folder)})">${esc(a.name)} ${unmappedTag}</div>
+            </div>
           </td>
           <td class="pkg-cell mono muted-text cell-pkg" data-pkg="${esc(a.package || "")}" title="${esc(a.package ? `${a.package} (click to copy)` : "Unmapped")}">${esc(a.package || "—")}</td>
           <td class="cell-ver">${verText}</td>
@@ -392,6 +399,27 @@
     $("bar-export-zip").disabled = n === 0;
     $("bar-clear-sel").disabled = n === 0;
     $("obt-export-summary").textContent = n === 0 ? `ALL (${state.apps.length} apps)` : `${n} selected app${n === 1 ? "" : "s"}`;
+  }
+
+  async function toggleFavourite(folder) {
+    const isFav = state.favourites.has(folder);
+    const action = isFav ? "remove" : "add";
+    try {
+      const res = await api("/api/favourites", {
+        method: "POST",
+        body: JSON.stringify({ folders: [folder], action }),
+      });
+      state.favourites = new Set(res.favourites || []);
+      if (action === "remove" && state.view === "favourites") {
+        state.selected.delete(folder);
+      }
+      updateFavBadge();
+      renderApps();
+      updateSelectionUI();
+      toast(action === "add" ? "Added to Favourites" : "Removed from Favourites", "ok");
+    } catch (e) {
+      toast(e.message, "error");
+    }
   }
 
   async function applyFavouriteAction() {
@@ -1035,6 +1063,11 @@
   });
 
   $("apps-tbody").addEventListener("click", async (e) => {
+    const starBtn = e.target.closest(".btn-star");
+    if (starBtn) {
+      await toggleFavourite(starBtn.dataset.folder);
+      return;
+    }
     const pkgCell = e.target.closest(".pkg-cell");
     if (pkgCell && pkgCell.dataset.pkg) {
       const ok = await copyText(pkgCell.dataset.pkg);
