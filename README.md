@@ -15,9 +15,9 @@
 
 ## 📸 Screenshots (Dark Mode)
 
-| 1. Dashboard | 2. Live Terminal |
+| 1. Dashboard | 2. Favourites |
 | :---: | :---: |
-| ![Dashboard](docs/screenshots/dashboard-dark.png) | ![Live Terminal](docs/screenshots/favourites-dark.png) |
+| ![Dashboard](docs/screenshots/dashboard-dark.png) | ![Favourites](docs/screenshots/favourites-dark.png) |
 | *Browse, search, sort, and filter your entire APK library with package IDs, version numbers, file sizes, and quick Obtainium export actions* | *A pinned shortlist of your frequently used apps with the same search, filtering, and one-click Obtainium export controls as the main repo* |
 
 | 3. Obtainium Export Generator | 4. Quarantine |
