@@ -9,6 +9,7 @@
 </p>
 
 > **Personal-use notice:** APK Shelf is designed strictly for organizing and self-hosting Android package files you own or are legally entitled to keep and install. Do not use it to redistribute copyrighted software.
+<p align="center"><sub><i>🤖 This project was built with AI assistance and is intended for personal use. It may contain bugs or rough edges. Review the code and use it at your own risk, especially before exposing it beyond your local network 🤖</i></sub></p>
 
 ---
 
