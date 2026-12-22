@@ -2,8 +2,13 @@ name: Publish Docker Images
 
 on:
   push:
-    branches: ["main"]
-    tags: ["v*"]
+    branches: [ main ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '*.png'
+      - '*.jpg'
+      - 'LICENSE'
   workflow_dispatch:
 
 env:
