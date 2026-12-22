@@ -63,10 +63,11 @@ DEFAULT_ADDITIONAL_SETTINGS: dict[str, Any] = {
 
 PRESET_REGEX_SETTINGS: dict[str, Any] = {
     "sortByLastLinkSegment": True,
-    "versionDetection": True,
+    "versionStringSource": "default",
     "versionExtractionRegEx": r"_v(\d+(?:\.\d+)*)",
     "matchGroupToUse": "$1",
-    "useVersionCodeAsOSVersion": False,
+    "versionDetection": "auto",
+    "treatNewAssetSameVersionAsUpdate": "on",
 }
 
 COOKIE_NAME = "apk_dash_admin"
@@ -728,12 +729,33 @@ def api_favourites(body: FavouritesRequest):
     return {"ok": True, "favourites": cfg["favourites"]}
 
 
+def validate_additional_settings(raw: dict[str, Any], strip_auth: bool = False) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        raise HTTPException(status_code=400, detail="additional_settings must be a JSON object")
+    clean: dict[str, Any] = {}
+    for k, v in raw.items():
+        if not isinstance(k, str) or not k.strip():
+            raise HTTPException(status_code=400, detail="additional_settings keys must be non-empty strings")
+        key = k.strip()
+        if strip_auth and key == "requestHeader":
+            continue
+        clean[key] = v
+    regex = clean.get("versionExtractionRegEx")
+    if regex is not None and regex != "":
+        if not isinstance(regex, str):
+            raise HTTPException(status_code=400, detail="versionExtractionRegEx must be a string")
+        try:
+            re.compile(regex)
+        except re.error as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid versionExtractionRegEx: {exc}")
+    return clean
+
+
 @app.post("/api/obtainium/settings")
 def api_save_obtainium_settings(body: ObtainiumSettingsRequest, request: Request):
     require_admin(request)
-    # Strip any requestHeader credentials before persisting to disk.
-    clean_settings = dict(body.additional_settings)
-    clean_settings.pop("requestHeader", None)
+    # Validate regex and strip any requestHeader credentials before persisting to disk.
+    clean_settings = validate_additional_settings(body.additional_settings, strip_auth=True)
     with apps_lock():
         existing = load_json(DASH_CONFIG, {})
         if not isinstance(existing, dict):
@@ -745,7 +767,7 @@ def api_save_obtainium_settings(body: ObtainiumSettingsRequest, request: Request
             "updated_at": now_iso(),
         }
         save_json(DASH_CONFIG, cfg, mode=0o600)
-    audit("save_obtainium_settings", "dashboard.json", f"base_url={cfg['base_url']}")
+    audit("save_obtainium_settings", "dashboard.json", f"base_url={cfg['base_url']} keys={sorted(clean_settings.keys())}")
     return {"ok": True, "obtainium": get_saved_obtainium_config()}
 
 
@@ -789,8 +811,7 @@ def api_obtainium_export(body: ObtainiumExportRequest):
     cfg = get_saved_obtainium_config()
     eff_base = (body.base_url or cfg["base_url"]).strip()
     eff_settings = body.additional_settings if body.additional_settings is not None else cfg["additional_settings"]
-    if not isinstance(eff_settings, dict):
-        raise HTTPException(status_code=400, detail="additional_settings must be a JSON object")
+    eff_settings = validate_additional_settings(eff_settings, strip_auth=False)
 
     auth_header = make_auth_header(body.auth_user, body.auth_pass, body.use_env_auth)
     repo_apps = {a["folder"]: a for a in scan_repo()}

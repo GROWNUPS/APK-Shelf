@@ -19,7 +19,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=12" />
+  <link rel="stylesheet" href="/static/style.css?v=13" />
 </head>
 <body>
   <header class="topbar">
@@ -176,19 +176,91 @@
           <span>Use server <code>.env</code> Basic Auth (<span id="env-auth-user"></span>) when fields above are blank</span>
         </label>
 
-        <div class="field mt-md">
-          <div class="field-header">
-            <label for="obt-settings">additionalSettings JSON template</label>
+        <div class="obt-settings-box mt-md" id="obt-settings-box">
+          <div class="obt-settings-head">
+            <div class="obt-settings-title">
+              <h3>Global Export Settings (<code>additionalSettings</code>)</h3>
+              <span class="tag lock-badge" id="obt-lock-badge">Locked</span>
+            </div>
             <div class="btn-row">
-              <button class="btn btn-ghost btn-xs" id="btn-obt-default">Reset default</button>
-              <button class="btn btn-ghost btn-xs" id="btn-obt-preset">Insert version-regex draft</button>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-obt-default">Reset default</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-obt-preset">Apply regex preset</button>
             </div>
           </div>
-          <textarea id="obt-settings" class="input mono textarea" rows="8"></textarea>
-          <small class="hint">
-            Tip: export 1 hand-configured app from Obtainium on your phone, paste its <code>additionalSettings</code> object here, and click <strong>Save defaults</strong> (Admin Mode).
-            The version-regex draft (<code>_v(\d+(?:\.\d+)*)</code>, group <code>$1</code>) should be tested on 1–2 apps before importing everything.
-          </small>
+
+          <p class="obt-lock-note" id="obt-lock-note">
+            Read-only view of the global template applied to all Obtainium exports, QR codes, and deep links. Unlock <strong>Admin Mode</strong> to edit and save.
+          </p>
+
+          <div class="form-grid obt-structured-grid">
+            <div class="field field-full">
+              <label for="obt-field-regex">Version Extraction RegEx (<code>versionExtractionRegEx</code>)</label>
+              <input type="text" id="obt-field-regex" class="input mono obt-global-input" placeholder="_v(\d+(?:\.\d+)*)" autocomplete="off" spellcheck="false" />
+              <small class="hint error-text hidden" id="obt-regex-error"></small>
+            </div>
+
+            <div class="field">
+              <label for="obt-field-group">Match Group (<code>matchGroupToUse</code>)</label>
+              <input type="text" id="obt-field-group" class="input mono obt-global-input" placeholder="$1" autocomplete="off" spellcheck="false" />
+            </div>
+
+            <div class="field">
+              <label for="obt-field-vss">Version String Source (<code>versionStringSource</code>)</label>
+              <input type="text" id="obt-field-vss" class="input mono obt-global-input" list="obt-vss-list" placeholder="default" autocomplete="off" spellcheck="false" />
+              <datalist id="obt-vss-list">
+                <option value="default"></option>
+              </datalist>
+            </div>
+
+            <div class="field">
+              <label for="obt-field-vdet">Version Detection (<code>versionDetection</code>)</label>
+              <select id="obt-field-vdet" class="input obt-global-input">
+                <option value="">(not set)</option>
+                <option value="str:auto">"auto" (string)</option>
+                <option value="bool:true">true (boolean)</option>
+                <option value="bool:false">false (boolean)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="obt-field-samever">Same Version as Update (<code>treatNewAssetSameVersionAsUpdate</code>)</label>
+              <select id="obt-field-samever" class="input obt-global-input">
+                <option value="">(not set)</option>
+                <option value="on">on</option>
+                <option value="off">off</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="obt-field-sort">Sort by Last Link Segment (<code>sortByLastLinkSegment</code>)</label>
+              <select id="obt-field-sort" class="input obt-global-input">
+                <option value="">(not set)</option>
+                <option value="true">true (boolean)</option>
+                <option value="false">false (boolean)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="obt-custom-section mt-md">
+            <div class="field-header">
+              <label>Custom fields <span class="muted-text">(extra keys merged into <code>additionalSettings</code>)</span></label>
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-obt-add-field">+ Add field</button>
+            </div>
+            <div id="obt-custom-fields" class="obt-custom-list mt-sm"></div>
+            <small class="hint hidden" id="obt-custom-empty">No custom fields configured.</small>
+          </div>
+
+          <details class="obt-raw-details mt-md" id="obt-raw-details">
+            <summary>Advanced: Raw <code>additionalSettings</code> JSON</summary>
+            <div class="field mt-sm">
+              <textarea id="obt-settings" class="input mono textarea" rows="8" spellcheck="false"></textarea>
+              <small class="hint error-text hidden" id="obt-raw-error"></small>
+              <small class="hint">
+                Synced both ways with the fields above. Paste an <code>additionalSettings</code> object from an exported Obtainium app, then click <strong>Save global defaults</strong>.
+                <code>requestHeader</code> credentials are never persisted to <code>state/dashboard.json</code>.
+              </small>
+            </div>
+          </details>
         </div>
 
         <div class="obt-footer">
@@ -198,7 +270,7 @@
             <button class="btn btn-ghost btn-xs" id="obt-select-none">Clear selection</button>
           </div>
           <div class="btn-row">
-            <button class="btn btn-ghost" id="btn-obt-save">Save defaults</button>
+            <button class="btn btn-ghost" id="btn-obt-save">Save global defaults</button>
             <button class="btn btn-secondary" id="btn-obt-zip">Download ZIP (1 JSON/app)</button>
             <button class="btn btn-primary" id="btn-obt-combined">Download obtainium.json</button>
           </div>
@@ -363,6 +435,6 @@
 
   <div class="toast-container" id="toasts"></div>
 
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>

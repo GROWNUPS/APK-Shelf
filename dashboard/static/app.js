@@ -132,7 +132,7 @@
     if (!state.obtDefaults) {
       state.obtDefaults = s.obtainium;
       $("obt-base-url").value = s.obtainium.base_url || "";
-      $("obt-settings").value = JSON.stringify(s.obtainium.additional_settings, null, 2);
+      populateObtainiumSettingsUI(s.obtainium.additional_settings || {});
       if (s.obtainium.has_env_auth) {
         $("env-auth-row").classList.remove("hidden");
         $("env-auth-user").textContent = s.obtainium.env_auth_user;
@@ -144,12 +144,36 @@
     syncAdminUI();
   }
 
+  function isAdminActive() {
+    return state.adminOn && (!state.authRequired || state.adminUnlocked);
+  }
+
+  function syncObtainiumAdminState() {
+    const active = isAdminActive();
+    const badge = $("obt-lock-badge");
+    badge.textContent = active ? "Editable (Admin ON)" : "Locked";
+    badge.classList.toggle("unlocked", active);
+    $("obt-lock-note").classList.toggle("hidden", active);
+    $("btn-obt-save").disabled = !active;
+    $("btn-obt-default").disabled = !active;
+    $("btn-obt-preset").disabled = !active;
+    $("btn-obt-add-field").disabled = !active;
+    document.querySelectorAll(".obt-global-input").forEach((el) => {
+      el.disabled = !active;
+    });
+    $("obt-custom-fields").querySelectorAll("input, select, button").forEach((el) => {
+      el.disabled = !active;
+    });
+    $("obt-settings").readOnly = !active;
+  }
+
   function syncAdminUI() {
-    const active = state.adminOn && (!state.authRequired || state.adminUnlocked);
+    const active = isAdminActive();
     $("btn-admin-toggle").classList.toggle("active", active);
     $("admin-label").textContent = active ? "Admin: ON" : "Admin: OFF";
     $("admin-banner").classList.toggle("hidden", !active);
     $("btn-empty-trash").classList.toggle("hidden", !active);
+    syncObtainiumAdminState();
     renderApps();
   }
 
@@ -401,6 +425,229 @@
   // Obtainium exports & modal
   // -------------------------------------------------------------------------
 
+  function detectCustomType(val) {
+    if (typeof val === "boolean") return "boolean";
+    if (typeof val === "number") return "number";
+    if (typeof val === "string") return "string";
+    return "json";
+  }
+
+  function createCustomValueControl(type, value) {
+    if (type === "boolean") {
+      const sel = document.createElement("select");
+      sel.className = "input custom-val";
+      sel.innerHTML = `<option value="true">true</option><option value="false">false</option>`;
+      sel.value = value === false || value === "false" ? "false" : "true";
+      return sel;
+    }
+    const inp = document.createElement("input");
+    inp.type = type === "number" ? "number" : "text";
+    if (type === "number") inp.step = "any";
+    inp.className = "input mono custom-val";
+    inp.placeholder = type === "json" ? "JSON value" : type === "number" ? "0" : "value";
+    inp.autocomplete = "off";
+    inp.spellcheck = false;
+    inp.value =
+      type === "json"
+        ? typeof value === "string"
+          ? value
+          : JSON.stringify(value)
+        : value === undefined || value === null
+        ? ""
+        : String(value);
+    return inp;
+  }
+
+  function syncCustomEmptyHint() {
+    const hasRows = $("obt-custom-fields").children.length > 0;
+    $("obt-custom-empty").classList.toggle("hidden", hasRows);
+  }
+
+  function addCustomFieldRow(key = "", value = "", forcedType = null) {
+    const type = forcedType || detectCustomType(value);
+    const row = document.createElement("div");
+    row.className = "obt-custom-row";
+
+    const keyInput = document.createElement("input");
+    keyInput.type = "text";
+    keyInput.className = "input mono custom-key";
+    keyInput.placeholder = "key (e.g. useVersionCodeAsOSVersion)";
+    keyInput.autocomplete = "off";
+    keyInput.spellcheck = false;
+    keyInput.value = key;
+
+    const typeSel = document.createElement("select");
+    typeSel.className = "input custom-type";
+    typeSel.innerHTML =
+      `<option value="string">string</option>` +
+      `<option value="boolean">boolean</option>` +
+      `<option value="number">number</option>` +
+      `<option value="json">json</option>`;
+    typeSel.value = type;
+
+    const valCtrl = createCustomValueControl(type, value);
+
+    const rmBtn = document.createElement("button");
+    rmBtn.type = "button";
+    rmBtn.className = "btn btn-ghost btn-xs btn-remove-field";
+    rmBtn.title = "Remove field";
+    rmBtn.setAttribute("aria-label", "Remove field");
+    rmBtn.textContent = "Remove";
+
+    row.append(keyInput, typeSel, valCtrl, rmBtn);
+    $("obt-custom-fields").appendChild(row);
+    syncCustomEmptyHint();
+    syncObtainiumAdminState();
+    return row;
+  }
+
+  function validateRegexField() {
+    const val = $("obt-field-regex").value;
+    const errEl = $("obt-regex-error");
+    if (!val) {
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+      return true;
+    }
+    try {
+      new RegExp(val);
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+      return true;
+    } catch (e) {
+      errEl.textContent = `Invalid regex: ${e.message}`;
+      errEl.classList.remove("hidden");
+      return false;
+    }
+  }
+
+  function populateObtainiumSettingsUI(settingsObj, opts = {}) {
+    const updateRaw = opts.updateRaw !== false;
+    const src = settingsObj && typeof settingsObj === "object" && !Array.isArray(settingsObj) ? settingsObj : {};
+
+    $("obt-field-regex").value = "";
+    $("obt-field-group").value = "";
+    $("obt-field-vss").value = "";
+    $("obt-field-vdet").value = "";
+    $("obt-field-samever").value = "";
+    $("obt-field-sort").value = "";
+    $("obt-custom-fields").innerHTML = "";
+
+    const customEntries = [];
+    for (const [k, v] of Object.entries(src)) {
+      if (k === "requestHeader") continue;
+      if (k === "versionExtractionRegEx" && typeof v === "string") {
+        $("obt-field-regex").value = v;
+      } else if (k === "matchGroupToUse" && typeof v === "string") {
+        $("obt-field-group").value = v;
+      } else if (k === "versionStringSource" && typeof v === "string") {
+        $("obt-field-vss").value = v;
+      } else if (k === "versionDetection") {
+        if (v === "auto") $("obt-field-vdet").value = "str:auto";
+        else if (v === true) $("obt-field-vdet").value = "bool:true";
+        else if (v === false) $("obt-field-vdet").value = "bool:false";
+        else customEntries.push([k, v]);
+      } else if (k === "treatNewAssetSameVersionAsUpdate" && (v === "on" || v === "off")) {
+        $("obt-field-samever").value = v;
+      } else if (k === "sortByLastLinkSegment" && typeof v === "boolean") {
+        $("obt-field-sort").value = v ? "true" : "false";
+      } else {
+        customEntries.push([k, v]);
+      }
+    }
+
+    for (const [k, v] of customEntries) {
+      addCustomFieldRow(k, v);
+    }
+    syncCustomEmptyHint();
+    validateRegexField();
+    $("obt-raw-error").textContent = "";
+    $("obt-raw-error").classList.add("hidden");
+
+    if (updateRaw) {
+      const clean = { ...src };
+      delete clean.requestHeader;
+      $("obt-settings").value = JSON.stringify(clean, null, 2);
+    }
+    syncObtainiumAdminState();
+  }
+
+  function buildAdditionalSettingsFromUI() {
+    const out = {};
+    const regex = $("obt-field-regex").value;
+    const group = $("obt-field-group").value;
+    const vss = $("obt-field-vss").value.trim();
+    const vdet = $("obt-field-vdet").value;
+    const samever = $("obt-field-samever").value;
+    const sort = $("obt-field-sort").value;
+
+    if (sort === "true") out.sortByLastLinkSegment = true;
+    else if (sort === "false") out.sortByLastLinkSegment = false;
+    if (vss) out.versionStringSource = vss;
+    if (regex) out.versionExtractionRegEx = regex;
+    if (group) out.matchGroupToUse = group;
+    if (vdet === "str:auto") out.versionDetection = "auto";
+    else if (vdet === "bool:true") out.versionDetection = true;
+    else if (vdet === "bool:false") out.versionDetection = false;
+    if (samever) out.treatNewAssetSameVersionAsUpdate = samever;
+
+    const rows = $("obt-custom-fields").querySelectorAll(".obt-custom-row");
+    for (const row of rows) {
+      const key = row.querySelector(".custom-key").value.trim();
+      if (!key) continue;
+      if (key === "requestHeader") continue;
+      const type = row.querySelector(".custom-type").value;
+      const rawVal = row.querySelector(".custom-val").value;
+      if (Object.prototype.hasOwnProperty.call(out, key)) {
+        throw new Error(`Duplicate field key "${key}"`);
+      }
+      if (type === "boolean") {
+        out[key] = rawVal === "true";
+      } else if (type === "number") {
+        if (rawVal.trim() === "" || Number.isNaN(Number(rawVal))) {
+          throw new Error(`Field "${key}" must be a valid number`);
+        }
+        out[key] = Number(rawVal);
+      } else if (type === "json") {
+        try {
+          out[key] = JSON.parse(rawVal);
+        } catch (e) {
+          throw new Error(`Field "${key}" has invalid JSON: ${e.message}`);
+        }
+      } else {
+        out[key] = rawVal;
+      }
+    }
+    return out;
+  }
+
+  function syncRawFromStructured() {
+    validateRegexField();
+    const errEl = $("obt-raw-error");
+    try {
+      const obj = buildAdditionalSettingsFromUI();
+      $("obt-settings").value = JSON.stringify(obj, null, 2);
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.remove("hidden");
+    }
+  }
+
+  function syncStructuredFromRaw() {
+    const errEl = $("obt-raw-error");
+    try {
+      const parsed = parseAdditionalSettingsFromUI();
+      errEl.textContent = "";
+      errEl.classList.add("hidden");
+      populateObtainiumSettingsUI(parsed, { updateRaw: false });
+    } catch (e) {
+      errEl.textContent = `Invalid JSON: ${e.message}`;
+      errEl.classList.remove("hidden");
+    }
+  }
+
   function parseAdditionalSettingsFromUI() {
     const raw = $("obt-settings").value.trim();
     if (!raw) return {};
@@ -487,11 +734,21 @@
   }
 
   async function saveObtainiumDefaults() {
+    if (!isAdminActive()) {
+      toast("Unlock Admin Mode to save global defaults", "error");
+      return;
+    }
+    if (!validateRegexField()) {
+      toast("Fix the versionExtractionRegEx error before saving", "error");
+      return;
+    }
     let additionalSettings;
     try {
-      additionalSettings = parseAdditionalSettingsFromUI();
+      additionalSettings = $("obt-raw-details").open
+        ? parseAdditionalSettingsFromUI()
+        : buildAdditionalSettingsFromUI();
     } catch (e) {
-      toast(`Invalid JSON: ${e.message}`, "error");
+      toast(`Invalid settings: ${e.message}`, "error");
       return;
     }
     try {
@@ -503,7 +760,8 @@
         }),
       });
       state.obtDefaults = res.obtainium;
-      toast("Saved Obtainium defaults to state/dashboard.json", "ok");
+      populateObtainiumSettingsUI(res.obtainium.additional_settings || {});
+      toast("Saved global Obtainium defaults to state/dashboard.json", "ok");
     } catch (e) {
       toast(e.message, "error");
     }
@@ -769,15 +1027,48 @@
     updateSelectionUI();
   });
   $("btn-obt-default").addEventListener("click", () => {
-    if (state.obtDefaults) {
-      $("obt-settings").value = JSON.stringify(state.obtDefaults.default_settings, null, 2);
+    if (state.obtDefaults && isAdminActive()) {
+      populateObtainiumSettingsUI(state.obtDefaults.default_settings || {});
+      toast("Reset fields to default — click Save global defaults to apply");
     }
   });
   $("btn-obt-preset").addEventListener("click", () => {
-    if (state.obtDefaults) {
-      $("obt-settings").value = JSON.stringify(state.obtDefaults.preset_regex_settings, null, 2);
-      toast("Inserted version-regex draft — test on 1–2 apps first");
+    if (state.obtDefaults && isAdminActive()) {
+      populateObtainiumSettingsUI(state.obtDefaults.preset_regex_settings || {});
+      toast("Applied APK Shelf regex preset — click Save global defaults to apply");
     }
+  });
+  $("btn-obt-add-field").addEventListener("click", () => {
+    if (!isAdminActive()) return;
+    const row = addCustomFieldRow("", "", "string");
+    row.querySelector(".custom-key").focus();
+  });
+  document.querySelectorAll(".obt-global-input").forEach((el) => {
+    el.addEventListener("input", syncRawFromStructured);
+    el.addEventListener("change", syncRawFromStructured);
+  });
+  $("obt-custom-fields").addEventListener("change", (e) => {
+    if (e.target.classList.contains("custom-type")) {
+      const row = e.target.closest(".obt-custom-row");
+      const oldVal = row.querySelector(".custom-val");
+      const newCtrl = createCustomValueControl(e.target.value, e.target.value === "boolean" ? true : "");
+      oldVal.replaceWith(newCtrl);
+      syncObtainiumAdminState();
+    }
+    syncRawFromStructured();
+  });
+  $("obt-custom-fields").addEventListener("input", syncRawFromStructured);
+  $("obt-custom-fields").addEventListener("click", (e) => {
+    const rm = e.target.closest(".btn-remove-field");
+    if (rm && isAdminActive()) {
+      rm.closest(".obt-custom-row").remove();
+      syncCustomEmptyHint();
+      syncRawFromStructured();
+    }
+  });
+  $("obt-settings").addEventListener("input", () => {
+    if (!isAdminActive()) return;
+    syncStructuredFromRaw();
   });
   $("btn-obt-save").addEventListener("click", saveObtainiumDefaults);
   $("btn-obt-combined").addEventListener("click", () => downloadObtainiumExport("combined"));
