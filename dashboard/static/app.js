@@ -158,9 +158,6 @@
     $("btn-obt-default").disabled = !active;
     $("btn-obt-preset").disabled = !active;
     $("btn-obt-add-field").disabled = !active;
-    document.querySelectorAll(".obt-global-input").forEach((el) => {
-      el.disabled = !active;
-    });
     $("obt-custom-fields").querySelectorAll("input, select, button").forEach((el) => {
       el.disabled = !active;
     });
@@ -458,9 +455,11 @@
     return inp;
   }
 
-  function syncCustomEmptyHint() {
-    const hasRows = $("obt-custom-fields").children.length > 0;
-    $("obt-custom-empty").classList.toggle("hidden", hasRows);
+  function syncCustomMeta() {
+    const rows = $("obt-custom-fields").querySelectorAll(".obt-custom-row");
+    const nonEmptyKeys = [...rows].filter((r) => r.querySelector(".custom-key").value.trim()).length;
+    $("obt-custom-empty").classList.toggle("hidden", rows.length > 0);
+    $("obt-key-count").textContent = `${nonEmptyKeys} ${nonEmptyKeys === 1 ? "key" : "keys"}`;
   }
 
   function addCustomFieldRow(key = "", value = "", forcedType = null) {
@@ -471,7 +470,7 @@
     const keyInput = document.createElement("input");
     keyInput.type = "text";
     keyInput.className = "input mono custom-key";
-    keyInput.placeholder = "key (e.g. useVersionCodeAsOSVersion)";
+    keyInput.placeholder = "key";
     keyInput.autocomplete = "off";
     keyInput.spellcheck = false;
     keyInput.value = key;
@@ -496,71 +495,38 @@
 
     row.append(keyInput, typeSel, valCtrl, rmBtn);
     $("obt-custom-fields").appendChild(row);
-    syncCustomEmptyHint();
+    syncCustomMeta();
     syncObtainiumAdminState();
     return row;
   }
 
-  function validateRegexField() {
-    const val = $("obt-field-regex").value;
-    const errEl = $("obt-regex-error");
-    if (!val) {
-      errEl.textContent = "";
-      errEl.classList.add("hidden");
-      return true;
+  function validateSettingsObj(obj) {
+    if (obj && typeof obj.versionExtractionRegEx === "string" && obj.versionExtractionRegEx) {
+      try {
+        new RegExp(obj.versionExtractionRegEx);
+      } catch (e) {
+        throw new Error(`Invalid versionExtractionRegEx: ${e.message}`);
+      }
     }
-    try {
-      new RegExp(val);
-      errEl.textContent = "";
-      errEl.classList.add("hidden");
-      return true;
-    } catch (e) {
-      errEl.textContent = `Invalid regex: ${e.message}`;
-      errEl.classList.remove("hidden");
-      return false;
-    }
+  }
+
+  function setSettingsError(msg) {
+    const errEl = $("obt-settings-error");
+    errEl.textContent = msg || "";
+    errEl.classList.toggle("hidden", !msg);
   }
 
   function populateObtainiumSettingsUI(settingsObj, opts = {}) {
     const updateRaw = opts.updateRaw !== false;
     const src = settingsObj && typeof settingsObj === "object" && !Array.isArray(settingsObj) ? settingsObj : {};
 
-    $("obt-field-regex").value = "";
-    $("obt-field-group").value = "";
-    $("obt-field-vss").value = "";
-    $("obt-field-vdet").value = "";
-    $("obt-field-samever").value = "";
-    $("obt-field-sort").value = "";
     $("obt-custom-fields").innerHTML = "";
-
-    const customEntries = [];
     for (const [k, v] of Object.entries(src)) {
       if (k === "requestHeader") continue;
-      if (k === "versionExtractionRegEx" && typeof v === "string") {
-        $("obt-field-regex").value = v;
-      } else if (k === "matchGroupToUse" && typeof v === "string") {
-        $("obt-field-group").value = v;
-      } else if (k === "versionStringSource" && typeof v === "string") {
-        $("obt-field-vss").value = v;
-      } else if (k === "versionDetection") {
-        if (v === "auto") $("obt-field-vdet").value = "str:auto";
-        else if (v === true) $("obt-field-vdet").value = "bool:true";
-        else if (v === false) $("obt-field-vdet").value = "bool:false";
-        else customEntries.push([k, v]);
-      } else if (k === "treatNewAssetSameVersionAsUpdate" && (v === "on" || v === "off")) {
-        $("obt-field-samever").value = v;
-      } else if (k === "sortByLastLinkSegment" && typeof v === "boolean") {
-        $("obt-field-sort").value = v ? "true" : "false";
-      } else {
-        customEntries.push([k, v]);
-      }
-    }
-
-    for (const [k, v] of customEntries) {
       addCustomFieldRow(k, v);
     }
-    syncCustomEmptyHint();
-    validateRegexField();
+    syncCustomMeta();
+    setSettingsError("");
     $("obt-raw-error").textContent = "";
     $("obt-raw-error").classList.add("hidden");
 
@@ -569,33 +535,20 @@
       delete clean.requestHeader;
       $("obt-settings").value = JSON.stringify(clean, null, 2);
     }
+    try {
+      validateSettingsObj(src);
+    } catch (e) {
+      setSettingsError(e.message);
+    }
     syncObtainiumAdminState();
   }
 
   function buildAdditionalSettingsFromUI() {
     const out = {};
-    const regex = $("obt-field-regex").value;
-    const group = $("obt-field-group").value;
-    const vss = $("obt-field-vss").value.trim();
-    const vdet = $("obt-field-vdet").value;
-    const samever = $("obt-field-samever").value;
-    const sort = $("obt-field-sort").value;
-
-    if (sort === "true") out.sortByLastLinkSegment = true;
-    else if (sort === "false") out.sortByLastLinkSegment = false;
-    if (vss) out.versionStringSource = vss;
-    if (regex) out.versionExtractionRegEx = regex;
-    if (group) out.matchGroupToUse = group;
-    if (vdet === "str:auto") out.versionDetection = "auto";
-    else if (vdet === "bool:true") out.versionDetection = true;
-    else if (vdet === "bool:false") out.versionDetection = false;
-    if (samever) out.treatNewAssetSameVersionAsUpdate = samever;
-
     const rows = $("obt-custom-fields").querySelectorAll(".obt-custom-row");
     for (const row of rows) {
       const key = row.querySelector(".custom-key").value.trim();
-      if (!key) continue;
-      if (key === "requestHeader") continue;
+      if (!key || key === "requestHeader") continue;
       const type = row.querySelector(".custom-type").value;
       const rawVal = row.querySelector(".custom-val").value;
       if (Object.prototype.hasOwnProperty.call(out, key)) {
@@ -618,18 +571,21 @@
         out[key] = rawVal;
       }
     }
+    validateSettingsObj(out);
     return out;
   }
 
   function syncRawFromStructured() {
-    validateRegexField();
+    syncCustomMeta();
     const errEl = $("obt-raw-error");
     try {
       const obj = buildAdditionalSettingsFromUI();
       $("obt-settings").value = JSON.stringify(obj, null, 2);
+      setSettingsError("");
       errEl.textContent = "";
       errEl.classList.add("hidden");
     } catch (e) {
+      setSettingsError(e.message);
       errEl.textContent = e.message;
       errEl.classList.remove("hidden");
     }
@@ -738,16 +694,14 @@
       toast("Unlock Admin Mode to save global defaults", "error");
       return;
     }
-    if (!validateRegexField()) {
-      toast("Fix the versionExtractionRegEx error before saving", "error");
-      return;
-    }
     let additionalSettings;
     try {
       additionalSettings = $("obt-raw-details").open
         ? parseAdditionalSettingsFromUI()
         : buildAdditionalSettingsFromUI();
+      validateSettingsObj(additionalSettings);
     } catch (e) {
+      setSettingsError(e.message);
       toast(`Invalid settings: ${e.message}`, "error");
       return;
     }
@@ -1035,17 +989,13 @@
   $("btn-obt-preset").addEventListener("click", () => {
     if (state.obtDefaults && isAdminActive()) {
       populateObtainiumSettingsUI(state.obtDefaults.preset_regex_settings || {});
-      toast("Applied APK Shelf regex preset — click Save global defaults to apply");
+      toast("Loaded regex preset — click Save global defaults to apply");
     }
   });
   $("btn-obt-add-field").addEventListener("click", () => {
     if (!isAdminActive()) return;
     const row = addCustomFieldRow("", "", "string");
     row.querySelector(".custom-key").focus();
-  });
-  document.querySelectorAll(".obt-global-input").forEach((el) => {
-    el.addEventListener("input", syncRawFromStructured);
-    el.addEventListener("change", syncRawFromStructured);
   });
   $("obt-custom-fields").addEventListener("change", (e) => {
     if (e.target.classList.contains("custom-type")) {
@@ -1062,7 +1012,7 @@
     const rm = e.target.closest(".btn-remove-field");
     if (rm && isAdminActive()) {
       rm.closest(".obt-custom-row").remove();
-      syncCustomEmptyHint();
+      syncCustomMeta();
       syncRawFromStructured();
     }
   });
