@@ -10,6 +10,29 @@
 
 > **Personal-use notice:** APK Shelf is designed strictly for organizing and self-hosting Android package files you own or are legally entitled to keep and install. Do not use it to redistribute copyrighted software.
 
+---
+
+## 📸 Screenshots (Dark Mode)
+
+| 1. Dashboard | 2. Live Terminal |
+| :---: | :---: |
+| ![Dashboard](docs/screenshots/dashboard-dark.png) | ![Live Terminal](docs/screenshots/favourites-dark.png) |
+| *Browse, search, sort, and filter your entire APK library with package IDs, version numbers, file sizes, and quick Obtainium export actions* | *A pinned shortlist of your frequently used apps with the same search, filtering, and one-click Obtainium export controls as the main repo* |
+
+| 3. Obtainium Export Generator | 4. Quarantine |
+| :---: | :---: |
+| ![Obtainium Export Generator](docs/screenshots/obtainium-generator-dark.png) | ![Quarantine](docs/screenshots/quarantine-dark.png) |
+| *Generate a combined `obtainium.json` or per-app ZIP export using your base URL, optional Basic Auth credentials, and a customizable `additionalSettings` template* | *Review APKs that the sorter could not parse via `aapt`, along with the failure reason, file size, timestamp, and cleanup actions* |
+
+| 5. Trash | 6. Audit Log |
+| :---: | :---: |
+| ![Trash](docs/screenshots/trash-dark.png) | ![Audit Log](docs/screenshots/audit-log-dark.png) |
+| *Inspect and restore soft-deleted apps, individual APKs, and quarantined items, including their `apps.json` mappings* | *Track a chronological history of repository actions, affected targets, and change details* |
+
+
+
+---
+
 ## Features
 
 - **Unattended auto-sorter (`sorter`):**
@@ -40,24 +63,29 @@ All subdirectories under `APK_DATA_DIR` should live on the **same filesystem** s
 
 ## Quick Start
 
+Download `docker-compose.yml` and `.env.example`
+
 ```bash
-git clone https://github.com/GROWNUPS/APK-Shelf.git
-cd APK-Shelf
-cp .env.example .env
+mkdir -p apk-shelf && cd apk-shelf
+
+# Download with curl:
+curl -fsSL -o docker-compose.yml https://raw.githubusercontent.com/GROWNUPS/APK-Shelf/main/docker-compose.yml
+curl -fsSL -o .env https://raw.githubusercontent.com/GROWNUPS/APK-Shelf/main/.env.example
+
+# Or download with wget:
+# wget -O docker-compose.yml https://raw.githubusercontent.com/GROWNUPS/APK-Shelf/main/docker-compose.yml
+# wget -O .env https://raw.githubusercontent.com/GROWNUPS/APK-Shelf/main/.env.example
+
 # Edit .env (set APK_DATA_DIR, PUID/PGID, DASH_BIND, and ideally DASH_PASSWORD)
 mkdir -p ./data/{inbox,repo,archive,quarantine,trash,state}
-```
 
-**Using pre-built images (GHCR):**
-
-```bash
 docker compose up -d
 ```
 
-**Or building locally from source:**
+To update later:
 
 ```bash
-docker compose up -d --build
+docker compose pull && docker compose up -d
 ```
 
 Open the dashboard at `http://127.0.0.1:8070` (or the private VPN address you set in `DASH_BIND`).
